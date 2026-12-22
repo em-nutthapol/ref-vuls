@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -713,6 +714,43 @@ func TestCWEDict_Get(t *testing.T) {
 			}
 			if !reflect.DeepEqual(gotSans, tt.wantSans) {
 				t.Errorf("CWEDict.Get() gotSans = %v, want %v", gotSans, tt.wantSans)
+			}
+		})
+	}
+}
+
+func TestKernel_JSON(t *testing.T) {
+	tests := []struct {
+		name string
+		in   Kernel
+		want string
+	}{
+		{
+			name: "not collected",
+			in:   Kernel{Release: "6.12.38+deb13-amd64", Version: "6.12.38-1"},
+			want: `{"release":"6.12.38+deb13-amd64","version":"6.12.38-1","rebootRequired":false}`,
+		},
+		{
+			name: "collected, no module loaded or built in",
+			in:   Kernel{Release: "6.12.38+deb13-amd64", Version: "6.12.38-1", Arch: "x86_64", Modules: []string{}, BuiltinModules: []string{}, Config: map[string]string{"CONFIG_MODULES": "n"}},
+			want: `{"release":"6.12.38+deb13-amd64","version":"6.12.38-1","rebootRequired":false,"arch":"x86_64","modules":[],"builtinModules":[],"config":{"CONFIG_MODULES":"n"}}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			bs, err := json.Marshal(tt.in)
+			if err != nil {
+				t.Fatalf("json.Marshal() error = %v", err)
+			}
+			if string(bs) != tt.want {
+				t.Errorf("json.Marshal() = %s, want %s", bs, tt.want)
+			}
+			var got Kernel
+			if err := json.Unmarshal(bs, &got); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.in) {
+				t.Errorf("json.Unmarshal() = %#v, want %#v", got, tt.in)
 			}
 		})
 	}
